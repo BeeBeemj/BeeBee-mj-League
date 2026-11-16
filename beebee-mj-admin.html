@@ -1302,6 +1302,7 @@
     alert("歷場戰報已成功修改，東哥金庫與選手生涯總榜已重新校準！");
   }
 
+// 重新計算全生涯統計 + 完整重建東哥金庫與歷場分配明細表
   function recalculateAllLifetimeStats() {
     (DB.roster || DEFAULT_ROSTER).forEach(name => {
       DB.playerStats[name] = { totalScore: 0, sessionsPlayed: 0, matchesPlayed: 0, winsCount: 0 };
@@ -1310,28 +1311,53 @@
     let totalMatches = 0;
     let vaultDongSum = 0;
     let vaultHwSum = 0;
+    const rebuiltVaultLogs = [];
 
+    // 歷場戰報預設是由新到舊排列 (index 0 為最新)
     (DB.archivedSessions || []).forEach(sess => {
-      totalMatches += (sess.sessionTotalMatches || 1);
-      vaultDongSum += (sess.dongPart || 0);
-      vaultHwSum += (sess.hardwarePart || 0);
+      const matchesCount = sess.sessionTotalMatches || 1;
+      totalMatches += matchesCount;
 
+      const dPart = sess.dongPart || 0;
+      const hPart = sess.hardwarePart || 0;
+      const tDong = dPart + hPart;
+
+      vaultDongSum += dPart;
+      vaultHwSum += hPart;
+
+      // 只要該場有東錢紀錄，就同步重建至東哥金庫的明細表中
+      if (tDong > 0) {
+        rebuiltVaultLogs.push({
+          sessionName: sess.name || "麻將聚會",
+          date: sess.date || "",
+          totalDong: tDong,
+          dongPart: dPart,
+          hardwarePart: hPart,
+          matches: matchesCount
+        });
+      }
+
+      // 重新累加每位選手的生涯數據
       (sess.results || []).forEach(r => {
         if (!DB.playerStats[r.name]) {
           DB.playerStats[r.name] = { totalScore: 0, sessionsPlayed: 0, matchesPlayed: 0, winsCount: 0 };
         }
-        DB.playerStats[r.name].totalScore += r.finalScore;
+        DB.playerStats[r.name].totalScore += (r.finalScore || 0);
         DB.playerStats[r.name].sessionsPlayed += 1;
-        DB.playerStats[r.name].matchesPlayed += r.matchesPlayed;
-        if (r.finalScore > 0) DB.playerStats[r.name].winsCount += 1;
+        DB.playerStats[r.name].matchesPlayed += (r.matchesPlayed || 1);
+        if ((r.finalScore || 0) > 0) DB.playerStats[r.name].winsCount += 1;
       });
     });
 
     DB.totalLeagueMatches = totalMatches;
-    if (DB.vault) {
-      DB.vault.totalDong = vaultDongSum;
-      DB.vault.totalHardware = Math.min(1800, vaultHwSum);
+
+    // 確保 vault 物件存在並完整更新總額與明細列表
+    if (!DB.vault) {
+      DB.vault = { totalDong: 0, totalHardware: 0, hardwareLimit: 1800, logs: [] };
     }
+    DB.vault.totalDong = vaultDongSum;
+    DB.vault.totalHardware = Math.min(DB.vault.hardwareLimit || 1800, vaultHwSum);
+    DB.vault.logs = rebuiltVaultLogs;
   }
 
   function deleteArchivedSession(sIdx) {
