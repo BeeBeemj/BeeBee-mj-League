@@ -3,42 +3,85 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>BeeBee 麻將聯賽 - 即時戰報與榮譽榜</title>
+  <title>月半娛樂城 - 即時戰報與榮譽榜</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🀄</text></svg>">
   <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
   <style>
     :root {
-      --bg: #0b1120;
-      --card-bg: #1e293b;
-      --card-border: #334155;
-      --text: #f8fafc;
-      --text-muted: #94a3b8;
-      --primary: #38bdf8;
-      --win: #ef4444;   /* 正分紅字 */
-      --lose: #22c55e;  /* 負分綠字 */
-      --gold: #f59e0b;
-      --accent: #6366f1;
+      --bg: #070B14;                      /* 極夜科技黑底 */
+      --card-bg: rgba(17, 24, 39, 0.88);  /* 半透明玻璃擬態卡片 */
+      --card-border: rgba(248, 250, 252, 0.16); /* 白板微光邊框 */
+      --text: #F8FAFC;                    /* 白板主文字 */
+      --text-muted: #94A3B8;              /* 銀灰輔助文字 */
+      --primary: #FF2A55;                 /* 🀄 紅中（主強調色） */
+      --win: #FF2A55;                     /* 🀄 紅中（正分紅字） */
+      --lose: #00E676;                    /* 🀅 青發（負分綠字） */
+      --gold: #F8FAFC;                    /* 🀆 白板（高對比白字重點） */
+      --accent: #00E676;                  /* 🀅 青發輔助色 */
     }
     * { box-sizing: border-box; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", sans-serif;
-      background: var(--bg);
+      background-color: var(--bg);
+      background-image: 
+        radial-gradient(circle at 15% 10%, rgba(255, 42, 85, 0.14) 0%, transparent 42%),
+        radial-gradient(circle at 85% 90%, rgba(0, 230, 118, 0.12) 0%, transparent 42%);
+      background-attachment: fixed;
       color: var(--text);
       margin: 0;
       padding: 12px;
     }
     .container { max-width: 680px; margin: 0 auto; }
+
+    /* 頂部標題與三元牌徽章容器 */
+    .header-brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+    .dragon-badges {
+      display: inline-flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .tile-glow-red {
+      filter: drop-shadow(0 0 6px rgba(255, 42, 85, 0.85));
+      animation: tileBreathRed 2.6s infinite alternate;
+    }
+    .tile-glow-green {
+      filter: drop-shadow(0 0 6px rgba(0, 230, 118, 0.85));
+      animation: tileBreathGreen 2.6s infinite alternate 0.8s;
+    }
+    .tile-glow-white {
+      filter: drop-shadow(0 0 6px rgba(248, 250, 252, 0.85));
+      animation: tileBreathWhite 2.6s infinite alternate 1.6s;
+    }
+    @keyframes tileBreathRed {
+      0% { filter: drop-shadow(0 0 3px rgba(255, 42, 85, 0.5)); transform: translateY(0px); }
+      100% { filter: drop-shadow(0 0 10px rgba(255, 42, 85, 1)); transform: translateY(-2px); }
+    }
+    @keyframes tileBreathGreen {
+      0% { filter: drop-shadow(0 0 3px rgba(0, 230, 118, 0.5)); transform: translateY(0px); }
+      100% { filter: drop-shadow(0 0 10px rgba(0, 230, 118, 1)); transform: translateY(-2px); }
+    }
+    @keyframes tileBreathWhite {
+      0% { filter: drop-shadow(0 0 3px rgba(248, 250, 252, 0.5)); transform: translateY(0px); }
+      100% { filter: drop-shadow(0 0 10px rgba(248, 250, 252, 1)); transform: translateY(-2px); }
+    }
     
+    /* 頂部 4 個導覽頁籤 */
     .nav-tab-bar {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 5px;
+      gap: 6px;
       margin-bottom: 14px;
     }
     .nav-tab-btn {
-      background: #1e293b;
-      border: 1px solid var(--card-border);
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid rgba(248, 250, 252, 0.22);
       color: var(--text-muted);
       padding: 10px 2px;
       border-radius: 8px;
@@ -46,22 +89,36 @@
       font-weight: bold;
       cursor: pointer;
       text-align: center;
-      transition: all 0.2s;
+      transition: all 0.25s ease;
+    }
+    .nav-tab-btn:hover {
+      border-color: #F8FAFC;
+      color: #F8FAFC;
     }
     .nav-tab-btn.active {
-      background: var(--primary);
-      color: #0b1120;
-      border-color: var(--primary);
+      background: linear-gradient(135deg, #FF2A55, #C8143A);
+      color: #FFFFFF;
+      border-color: #FF6B8B;
+      box-shadow: 0 0 14px rgba(255, 42, 85, 0.5);
     }
 
-    .card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
-    .card-title { font-size: 15px; font-weight: 700; color: var(--text-muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
-    .live-dot { display: inline-block; width: 8px; height: 8px; background: var(--lose); border-radius: 50%; margin-right: 4px; animation: pulse 1.5s infinite; }
+    .card {
+      background: var(--card-bg);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .card-title { font-size: 15px; font-weight: 700; color: #E2E8F0; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .live-dot { display: inline-block; width: 8px; height: 8px; background: var(--lose); border-radius: 50%; margin-right: 4px; box-shadow: 0 0 8px var(--lose); animation: pulse 1.5s infinite; }
     @keyframes pulse { 0% { opacity: 0.4; } 50% { opacity: 1; } 100% { opacity: 0.4; } }
     
     .today-live-box {
-      background: linear-gradient(135deg, #1e1b4b, #0f172a);
-      border: 1px solid #4f46e5;
+      background: linear-gradient(135deg, rgba(255, 42, 85, 0.14), rgba(17, 24, 39, 0.95) 50%, rgba(0, 230, 118, 0.12));
+      border: 1px solid rgba(255, 42, 85, 0.45);
+      box-shadow: 0 0 18px rgba(255, 42, 85, 0.18);
       border-radius: 10px;
       padding: 14px;
       margin-bottom: 12px;
@@ -69,52 +126,141 @@
     .idle-box { text-align: center; padding: 24px 12px; color: #cbd5e1; font-size: 14px; line-height: 1.8; }
     .idle-emoji { font-size: 32px; display: block; margin-bottom: 8px; }
 
-    .awards-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
-    .award-card { background: #0f172a; border: 1px solid var(--card-border); border-radius: 8px; padding: 10px; position: relative; }
+    /* 發光榮譽榜外框與卡片特效 */
+    .honor-card-glow {
+      border: 1px solid rgba(255, 42, 85, 0.45);
+      box-shadow: 0 0 22px rgba(255, 42, 85, 0.16), inset 0 0 16px rgba(0, 230, 118, 0.08);
+      animation: honorAura 4s infinite alternate;
+    }
+    @keyframes honorAura {
+      0% { box-shadow: 0 0 16px rgba(255, 42, 85, 0.18), inset 0 0 10px rgba(255, 42, 85, 0.06); border-color: rgba(255, 42, 85, 0.5); }
+      50% { box-shadow: 0 0 20px rgba(248, 250, 252, 0.18), inset 0 0 12px rgba(248, 250, 252, 0.06); border-color: rgba(248, 250, 252, 0.45); }
+      100% { box-shadow: 0 0 18px rgba(0, 230, 118, 0.18), inset 0 0 10px rgba(0, 230, 118, 0.06); border-color: rgba(0, 230, 118, 0.5); }
+    }
+    .awards-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 4px; }
+    .award-card {
+      background: rgba(11, 15, 25, 0.9);
+      border: 1px solid rgba(248, 250, 252, 0.18);
+      border-radius: 8px;
+      padding: 10px;
+      position: relative;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .award-card.king-red {
+      border-color: rgba(255, 42, 85, 0.6);
+      box-shadow: 0 0 12px rgba(255, 42, 85, 0.2);
+    }
+    .award-card.king-green {
+      border-color: rgba(0, 230, 118, 0.5);
+      box-shadow: 0 0 10px rgba(0, 230, 118, 0.15);
+    }
+    .award-card.king-white {
+      border-color: rgba(248, 250, 252, 0.5);
+      box-shadow: 0 0 10px rgba(248, 250, 252, 0.15);
+    }
     .award-card.full-width { grid-column: span 2; }
-    .award-title { font-size: 12px; font-weight: bold; color: var(--gold); margin-bottom: 4px; }
-    .award-player { font-size: 16px; font-weight: 900; color: #fff; }
+    .award-title { font-size: 12px; font-weight: bold; color: #E2E8F0; margin-bottom: 4px; }
+    .award-player { font-size: 17px; font-weight: 900; color: #fff; text-shadow: 0 0 8px rgba(255, 255, 255, 0.35); }
     .award-stat { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 
+    /* 排行榜表格與前三名發光閃字特效 */
     .stats-table-wrapper { overflow-x: auto; }
     table.stats-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: center; }
-    table.stats-table th, table.stats-table td { padding: 8px 4px; border-bottom: 1px solid var(--card-border); white-space: nowrap; }
-    table.stats-table th { background: #0f172a; color: var(--text-muted); font-size: 12px; }
+    table.stats-table th, table.stats-table td { padding: 9px 4px; border-bottom: 1px solid rgba(248, 250, 252, 0.1); white-space: nowrap; }
+    table.stats-table th { background: rgba(7, 11, 20, 0.9); color: var(--text-muted); font-size: 12px; }
     .highlight-cell { font-weight: bold; font-family: monospace; }
+
+    /* 第一名（紅中霓虹閃爍放大） */
+    tr.rank-1-row {
+      background: linear-gradient(90deg, rgba(255, 42, 85, 0.18), rgba(255, 42, 85, 0.04));
+    }
+    tr.rank-1-row td {
+      padding-top: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 42, 85, 0.45);
+    }
+    .rank-1-name {
+      font-size: 16px;
+      font-weight: 900;
+      color: #FFFFFF;
+      animation: neonFlashRed 1.8s infinite alternate;
+    }
+    @keyframes neonFlashRed {
+      0% { text-shadow: 0 0 4px #FF2A55, 0 0 10px #FF2A55; color: #FFF; }
+      100% { text-shadow: 0 0 8px #FF2A55, 0 0 18px #FF2A55, 0 0 26px #FF5C7C; color: #FFE4E8; }
+    }
+
+    /* 第二名（青發微光放大） */
+    tr.rank-2-row {
+      background: linear-gradient(90deg, rgba(0, 230, 118, 0.12), rgba(0, 230, 118, 0.02));
+    }
+    tr.rank-2-row td {
+      padding-top: 11px;
+      padding-bottom: 11px;
+      border-bottom: 1px solid rgba(0, 230, 118, 0.35);
+    }
+    .rank-2-name {
+      font-size: 15px;
+      font-weight: 900;
+      color: #F8FAFC;
+      text-shadow: 0 0 8px rgba(0, 230, 118, 0.75);
+    }
+
+    /* 第三名（白板冷光放大） */
+    tr.rank-3-row {
+      background: linear-gradient(90deg, rgba(248, 250, 252, 0.10), rgba(248, 250, 252, 0.02));
+    }
+    tr.rank-3-row td {
+      padding-top: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(248, 250, 252, 0.3);
+    }
+    .rank-3-name {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #F8FAFC;
+      text-shadow: 0 0 8px rgba(248, 250, 252, 0.7);
+    }
 
     table.stats-table th.sortable-th {
       cursor: pointer;
       user-select: none;
-      transition: background 0.2s;
+      transition: background 0.2s, color 0.2s;
     }
     table.stats-table th.sortable-th:hover {
-      background: #1e293b;
-      color: var(--primary);
+      background: rgba(255, 42, 85, 0.15);
+      color: #FFFFFF;
     }
     .sort-indicator {
       font-size: 10px;
       margin-left: 2px;
-      color: var(--gold);
+      color: var(--primary);
     }
 
-    .session-archive-card { background: #0f172a; border: 1px solid var(--card-border); border-radius: 8px; margin-bottom: 10px; overflow: hidden; }
-    .session-archive-header { padding: 12px; display: flex; justify-content: space-between; align-items: center; background: #1e293b; user-select: none; }
+    .session-archive-card { background: rgba(7, 11, 20, 0.85); border: 1px solid var(--card-border); border-radius: 8px; margin-bottom: 10px; overflow: hidden; }
+    .session-archive-header { padding: 12px; display: flex; justify-content: space-between; align-items: center; background: rgba(30, 41, 59, 0.6); user-select: none; }
 
     .btn-pill {
-      background: #0f172a; border: 1px solid var(--card-border); color: #fff;
+      background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(248, 250, 252, 0.22); color: #fff;
       padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; cursor: pointer;
+      transition: all 0.2s;
     }
-    .btn-pill.active { background: var(--primary); color: #000; border-color: var(--primary); }
+    .btn-pill.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: #FF6B8B;
+      box-shadow: 0 0 10px rgba(255, 42, 85, 0.45);
+    }
 
     .chart-wrapper {
       position: relative;
       width: 100%;
     }
-    .trend-chart-box { width: 100%; height: 150px; background: #0f172a; border: 1px solid var(--card-border); border-radius: 8px; margin: 10px 0; }
+    .trend-chart-box { width: 100%; height: 150px; background: rgba(7, 11, 20, 0.9); border: 1px solid var(--card-border); border-radius: 8px; margin: 10px 0; }
     .chart-tooltip {
       position: absolute;
       display: none;
-      background: rgba(15, 23, 42, 0.95);
+      background: rgba(7, 11, 20, 0.96);
       border: 1px solid var(--primary);
       border-radius: 6px;
       padding: 6px 10px;
@@ -122,42 +268,63 @@
       color: #fff;
       pointer-events: none;
       z-index: 100;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+      box-shadow: 0 0 14px rgba(255, 42, 85, 0.4);
       white-space: nowrap;
       transform: translate(-50%, -120%);
     }
 
     .rule-table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .rule-table th, .rule-table td { padding: 10px 8px; border-bottom: 1px solid var(--card-border); text-align: left; }
-    .rule-table th { background: #0f172a; color: var(--text-muted); font-size: 12px; }
+    .rule-table th { background: rgba(7, 11, 20, 0.9); color: var(--text-muted); font-size: 12px; }
     .tai-badge {
       display: inline-block; padding: 2px 6px; border-radius: 4px; font-weight: 800;
-      font-family: monospace; font-size: 12px; background: #1e1b4b; color: var(--gold); border: 1px solid #4338ca;
+      font-family: monospace; font-size: 12px; background: rgba(255, 42, 85, 0.15); color: #FF5C7C; border: 1px solid rgba(255, 42, 85, 0.45);
     }
 
-    .dispute-section-title { font-size: 14px; font-weight: 900; color: var(--primary); margin: 16px 0 8px 0; padding-bottom: 4px; border-bottom: 1px solid #334155; display: flex; align-items: center; gap: 6px; }
-    .dispute-box { background: #0f172a; border: 1px solid var(--card-border); border-radius: 8px; padding: 12px; margin-bottom: 10px; font-size: 13px; line-height: 1.6; }
-    .dispute-item-title { font-weight: 800; color: var(--gold); margin-bottom: 4px; }
+    .dispute-section-title { font-size: 14px; font-weight: 900; color: var(--primary); margin: 16px 0 8px 0; padding-bottom: 4px; border-bottom: 1px solid rgba(248, 250, 252, 0.18); display: flex; align-items: center; gap: 6px; }
+    .dispute-box { background: rgba(7, 11, 20, 0.85); border: 1px solid var(--card-border); border-radius: 8px; padding: 12px; margin-bottom: 10px; font-size: 13px; line-height: 1.6; }
+    .dispute-item-title { font-weight: 800; color: #F8FAFC; margin-bottom: 4px; }
 
     .week-nav-bar {
       display: flex; justify-content: space-between; align-items: center;
-      background: #0f172a; border: 1px solid var(--card-border); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px;
+      background: rgba(7, 11, 20, 0.9); border: 1px solid var(--card-border); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px;
     }
     .day-booking-card {
-      background: #0f172a; border: 1px solid var(--card-border); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px;
+      background: rgba(7, 11, 20, 0.85); border: 1px solid var(--card-border); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px;
     }
     .day-booking-card.is-today {
       border-color: var(--primary);
+      box-shadow: 0 0 12px rgba(255, 42, 85, 0.25);
     }
     .day-booking-card.has-game {
-      background: #1e293b;
+      background: rgba(30, 41, 59, 0.65);
     }
   </style>
 </head>
 <body>
 <div class="container">
   <div style="text-align: center; margin-bottom: 14px;">
-    <h2 style="margin: 0 0 4px 0;">🀄 BeeBee 麻將聯賽</h2>
+    <div class="header-brand">
+      <h2 style="margin: 0; letter-spacing: 0.5px;">BeeBee 麻將聯賽</h2>
+      <!-- 自製 SVG 「中・發・白」三元牌發光徽章 -->
+      <div class="dragon-badges" title="三元牌：中・發・白">
+        <!-- 紅中 -->
+        <svg class="tile-glow-red" width="24" height="30" viewBox="0 0 28 36">
+          <rect x="1.5" y="1.5" width="25" height="33" rx="5" fill="#111827" stroke="#FF2A55" stroke-width="2"/>
+          <text x="14" y="24" text-anchor="middle" fill="#FF2A55" font-size="17" font-weight="900" font-family="PingFang TC, Microsoft JhengHei, sans-serif">中</text>
+        </svg>
+        <!-- 青發 -->
+        <svg class="tile-glow-green" width="24" height="30" viewBox="0 0 28 36">
+          <rect x="1.5" y="1.5" width="25" height="33" rx="5" fill="#111827" stroke="#00E676" stroke-width="2"/>
+          <text x="14" y="24" text-anchor="middle" fill="#00E676" font-size="17" font-weight="900" font-family="PingFang TC, Microsoft JhengHei, sans-serif">發</text>
+        </svg>
+        <!-- 白板 -->
+        <svg class="tile-glow-white" width="24" height="30" viewBox="0 0 28 36">
+          <rect x="1.5" y="1.5" width="25" height="33" rx="5" fill="#111827" stroke="#F8FAFC" stroke-width="2"/>
+          <rect x="6.5" y="7.5" width="15" height="21" rx="2" fill="none" stroke="#F8FAFC" stroke-width="1.8"/>
+        </svg>
+      </div>
+    </div>
     <div style="font-size: 12px; color: var(--text-muted);">
       <span class="live-dot"></span> 雲端連線即時同步中
     </div>
@@ -181,18 +348,20 @@
       </div>
     </div>
 
-    <div class="card">
+    <!-- 發光聯賽數據榮譽榜 -->
+    <div class="card honor-card-glow">
       <div class="card-title">
-        <span>👑 聯賽數據榮譽榜</span>
+        <span style="color:#fff; text-shadow: 0 0 8px rgba(255,42,85,0.6);">👑 聯賽數據榮譽榜</span>
         <span style="font-size: 11px; color: var(--text-muted);">同分比序：勝場 ➔ 總積分</span>
       </div>
       <div class="awards-grid" id="awardsContainer"></div>
     </div>
 
+    <!-- 時時總積分排行榜 (前三名放大發光閃字) -->
     <div class="card">
       <div class="card-title">
         <span>🏆 選手時時總積分排行榜 (點表頭切換排序)</span>
-        <span id="leagueMatchesTotal" style="color: var(--gold); font-size: 12px;">累計：0 場 / 0 將</span>
+        <span id="leagueMatchesTotal" style="color: var(--lose); font-size: 12px;">累計：0 場 / 0 將</span>
       </div>
       <div class="stats-table-wrapper">
         <table class="stats-table">
@@ -217,7 +386,7 @@
         <span>👤 選手個人專頁 (走勢與出賽歷程)</span>
       </div>
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;" id="publicPlayerPills"></div>
-      <div id="publicPlayerDetailBox" style="display:none; background:#0f172a; padding:12px; border-radius:8px; border:1px solid var(--card-border);">
+      <div id="publicPlayerDetailBox" style="display:none; background:rgba(7, 11, 20, 0.9); padding:12px; border-radius:8px; border:1px solid var(--card-border);">
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <div>
             <b style="font-size:17px; color:#fff;" id="pubDetailName">選手</b>
@@ -240,7 +409,7 @@
           <div class="chart-tooltip" id="chartTooltip"></div>
         </div>
 
-        <div style="font-size:12px; font-weight:bold; color:var(--gold); margin:8px 0 6px 0;">個人歷場出賽紀錄：</div>
+        <div style="font-size:12px; font-weight:bold; color:#F8FAFC; margin:8px 0 6px 0;">個人歷場出賽紀錄：</div>
         <div id="pubDetailMatchList" style="max-height:220px; overflow-y:auto; font-size:12px;"></div>
       </div>
     </div>
@@ -248,7 +417,7 @@
     <div class="card">
       <div class="card-title">
         <span>📜 歷場完賽戰報</span>
-        <span id="matchArchiveCount" style="color: var(--gold); font-size: 12px;">共 0 場</span>
+        <span id="matchArchiveCount" style="color: var(--lose); font-size: 12px;">共 0 場</span>
       </div>
       <div id="archivedSessionsContainer"></div>
     </div>
@@ -266,13 +435,13 @@
         <button class="btn-pill" onclick="changeWeekOffset(-1)">◀ 上一週</button>
         <div style="text-align:center;">
           <b id="currentWeekRangeDisplay" style="color:#fff; font-size:14px;">載入中...</b>
-          <div id="isCurrentWeekBadge" style="font-size:11px; color:var(--gold); margin-top:2px;">(本週)</div>
+          <div id="isCurrentWeekBadge" style="font-size:11px; color:var(--primary); margin-top:2px;">(本週)</div>
         </div>
         <button class="btn-pill" onclick="changeWeekOffset(1)">下一週 ▶</button>
       </div>
 
       <div style="text-align:center; margin-bottom:10px;">
-        <button class="btn-sm" style="background:#1e293b; color:var(--primary); border:1px solid #334155; padding:4px 8px; border-radius:6px; cursor:pointer;" onclick="resetToCurrentWeek()">回到本週</button>
+        <button class="btn-sm" style="background:rgba(15, 23, 42, 0.9); color:#F8FAFC; border:1px solid rgba(248, 250, 252, 0.25); padding:4px 10px; border-radius:6px; cursor:pointer;" onclick="resetToCurrentWeek()">回到本週</button>
       </div>
 
       <div id="weekDaysScheduleContainer"></div>
@@ -382,7 +551,7 @@
       <div class="dispute-section-title">
         <span>✨ 自摸判定細則</span>
       </div>
-      <div class="dispute-box" style="border-left: 3px solid var(--gold);">
+      <div class="dispute-box" style="border-left: 3px solid var(--primary);">
         <div>不立不靠不掉不離手即可，不鼓勵碰到牌尺或桌框，但會給過。</div>
         <div style="color:var(--win); font-weight:bold; margin-top:4px;">
           📌 基本上僅嚴格執行「不離手」、「不靠入手牌」。
@@ -543,15 +712,38 @@
         let scoreColor = p.totalScore > 0 ? "var(--win)" : (p.totalScore < 0 ? "var(--lose)" : "var(--text-muted)");
         let avgColor = p.avgScore > 0 ? "var(--win)" : (p.avgScore < 0 ? "var(--lose)" : "var(--text-muted)");
 
+        // 前三名專屬放大、發光與閃字樣式設定
+        let rowClass = "";
+        let rankBadge = `<span style="color:var(--text-muted); font-weight:bold;">#${idx+1}</span>`;
+        let nameClass = "";
+        let scoreSize = "14px";
+
+        if (idx === 0) {
+          rowClass = "rank-1-row";
+          rankBadge = `<span style="color:var(--win); font-weight:900; font-size:15px;">👑 #1</span>`;
+          nameClass = "rank-1-name";
+          scoreSize = "16px";
+        } else if (idx === 1) {
+          rowClass = "rank-2-row";
+          rankBadge = `<span style="color:var(--lose); font-weight:900; font-size:14px;">🥈 #2</span>`;
+          nameClass = "rank-2-name";
+          scoreSize = "15px";
+        } else if (idx === 2) {
+          rowClass = "rank-3-row";
+          rankBadge = `<span style="color:#F8FAFC; font-weight:900; font-size:14px;">🥉 #3</span>`;
+          nameClass = "rank-3-name";
+          scoreSize = "14.5px";
+        }
+
         tbody.innerHTML += `
-          <tr>
-            <td style="color:var(--gold); font-weight:bold;">#${idx+1}</td>
-            <td style="font-weight: bold; text-align: left;">${p.name}</td>
-            <td class="highlight-cell" style="color: ${scoreColor}; font-size: 14px;">${p.totalScore > 0 ? '+' + p.totalScore : p.totalScore}</td>
+          <tr class="${rowClass}">
+            <td>${rankBadge}</td>
+            <td style="font-weight: bold; text-align: left;"><span class="${nameClass}">${p.name}</span></td>
+            <td class="highlight-cell" style="color: ${scoreColor}; font-size: ${scoreSize};">${p.totalScore > 0 ? '+' + p.totalScore : p.totalScore}</td>
             <td class="highlight-cell" style="color: ${avgColor}; font-size: 13px;">${p.avgScore > 0 ? '+' + p.avgScore : p.avgScore}</td>
             <td>${p.sessionsPlayed}</td>
             <td>${p.matchesPlayed}</td>
-            <td style="color:var(--gold); font-weight:bold;">${p.winRate}</td>
+            <td style="color:#F8FAFC; font-weight:bold;">${p.winRate}</td>
           </tr>
         `;
       });
@@ -610,7 +802,6 @@
     renderWeeklyBookingView();
   }
 
-  // 當週預約日曆渲染：同時呈現「預約中場次」與「已完賽戰報結果」
   function renderWeeklyBookingView() {
     try {
       const baseMonday = getBaseMondayDate();
@@ -651,20 +842,19 @@
         const curMD = fmtMD(curDate);
         const isToday = (curYMD === todayStr);
 
-        // 修正後：優先比對完整日期 fullDate，杜絕同一場次重複出現在兩天
+        // 精準比對：有 fullDate 優先比對完整日期，避免重複出現在兩天
         const daySettledSessions = archivedSessions.filter(s => {
           if (s.fullDate && s.fullDate.includes("-")) {
             return s.fullDate === curYMD;
           }
           return s.date === curMD;
         });
-        // 找出當日尚未轉結算的預約
+
         const dayBookings = bookings.filter(b => b.date === curYMD && !b.settled && !daySettledSessions.some(s => s.bookingId === b.id));
 
         const hasActivity = (dayBookings.length > 0 || daySettledSessions.length > 0);
         let detailsHtml = "";
 
-        // 1. 渲染已完賽戰報卡片
         if (daySettledSessions.length > 0) {
           detailsHtml += daySettledSessions.map(sess => {
             const resultsStr = (sess.results || []).map(r => {
@@ -674,10 +864,10 @@
             }).join(" ｜ ");
 
             return `
-              <div style="background:#0f172a; border:1px solid #059669; border-radius:6px; padding:8px 10px; margin-top:6px;">
+              <div style="background:rgba(7, 11, 20, 0.9); border:1px solid rgba(0, 230, 118, 0.45); border-radius:6px; padding:8px 10px; margin-top:6px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; margin-bottom:4px;">
                   <b style="color:#fff;">⚔️ ${sess.name}</b>
-                  <span style="background:#065f46; color:#a7f3d0; font-size:10px; font-weight:bold; padding:1px 6px; border-radius:4px;">✅ 已完賽 (${sess.sessionTotalMatches || 1}將)</span>
+                  <span style="background:rgba(0, 230, 118, 0.15); color:var(--lose); border:1px solid rgba(0, 230, 118, 0.4); font-size:10px; font-weight:bold; padding:1px 6px; border-radius:4px;">✅ 已完賽 (${sess.sessionTotalMatches || 1}將)</span>
                 </div>
                 <div style="font-size:12px; line-height:1.6; color:#e2e8f0;">
                   ${resultsStr}
@@ -687,21 +877,20 @@
           }).join("");
         }
 
-        // 2. 渲染未完賽的預約場次卡片
         if (dayBookings.length > 0) {
           detailsHtml += dayBookings.map(b => {
             const count = (b.players || []).length;
             let statusText = `<span style="color:var(--win); font-weight:bold;">已滿桌 (4人)</span>`;
-            if (count < 4) statusText = `<span style="color:var(--gold); font-weight:bold;">${count}/4人 (缺 ${4 - count})</span>`;
-            if (count > 4) statusText = `<span style="color:var(--primary); font-weight:bold;">${count}P混戰</span>`;
+            if (count < 4) statusText = `<span style="color:#F8FAFC; font-weight:bold;">${count}/4人 (缺 ${4 - count})</span>`;
+            if (count > 4) statusText = `<span style="color:var(--lose); font-weight:bold;">${count}P混戰</span>`;
 
             const displayName = b.name || b.title || `${curMD} 麻將聚會`;
             const playerTags = (b.players && b.players.length > 0)
-              ? b.players.map(p => `<span style="background:#0f172a; border:1px solid #334155; padding:2px 6px; border-radius:4px; font-size:11px; margin-right:4px;">${p}</span>`).join("")
+              ? b.players.map(p => `<span style="background:rgba(15, 23, 42, 0.9); border:1px solid rgba(248, 250, 252, 0.25); padding:2px 6px; border-radius:4px; font-size:11px; margin-right:4px;">${p}</span>`).join("")
               : `<span style="color:var(--text-muted); font-size:12px;">就缺你</span>`;
 
             return `
-              <div style="background:#0b1120; border:1px solid var(--card-border); border-radius:6px; padding:8px 10px; margin-top:6px;">
+              <div style="background:rgba(7, 11, 20, 0.9); border:1px solid var(--card-border); border-radius:6px; padding:8px 10px; margin-top:6px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; margin-bottom:4px;">
                   <b style="color:#fff;">📌 ${displayName}</b>
                   <div>${statusText}</div>
@@ -721,9 +910,9 @@
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <div>
                 <b style="font-size:14px; color:${isToday ? 'var(--primary)' : '#fff'};">${daysZh[i]} (${curMD})</b>
-                ${isToday ? '<span style="background:var(--primary); color:#000; font-size:10px; font-weight:bold; padding:1px 5px; border-radius:4px; margin-left:6px;">今天</span>' : ''}
+                ${isToday ? '<span style="background:var(--primary); color:#fff; font-size:10px; font-weight:bold; padding:1px 5px; border-radius:4px; margin-left:6px;">今天</span>' : ''}
               </div>
-              ${daySettledSessions.length > 0 ? '<span style="font-size:11px; color:#34d399; font-weight:bold;">🏆 已登錄戰報</span>' : (dayBookings.length > 0 ? '<span style="font-size:11px; color:var(--gold); font-weight:bold;">🔥 已預約</span>' : '')}
+              ${daySettledSessions.length > 0 ? '<span style="font-size:11px; color:var(--lose); font-weight:bold;">🏆 已登錄戰報</span>' : (dayBookings.length > 0 ? '<span style="font-size:11px; color:var(--primary); font-weight:bold;">🔥 已預約</span>' : '')}
             </div>
             ${detailsHtml}
           </div>
@@ -753,7 +942,7 @@
 
     const sess = DB.currentSession;
     const playerChips = (sess.players || []).map(name => `
-      <span style="background:#1e293b; border:1px solid #4f46e5; color:#fff; padding:4px 10px; border-radius:15px; font-size:13px; font-weight:bold;">
+      <span style="background:rgba(15, 23, 42, 0.9); border:1px solid var(--primary); color:#fff; padding:4px 10px; border-radius:15px; font-size:13px; font-weight:bold; box-shadow: 0 0 8px rgba(255,42,85,0.3);">
         ${name}
       </span>
     `).join("");
@@ -761,7 +950,7 @@
     container.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
         <span style="font-size:15px; font-weight:bold; color:#fff;">🔥 ${sess.name} (戰局激戰中)</span>
-        <span style="font-size:12px; color:var(--gold); font-weight:bold;">📅 ${sess.date || ''}</span>
+        <span style="font-size:12px; color:var(--lose); font-weight:bold;">📅 ${sess.date || ''}</span>
       </div>
       <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">今日到場出賽選手名單：</div>
       <div style="display:flex; flex-wrap:wrap; gap:6px;">
@@ -861,7 +1050,7 @@
     }
 
     listContainer.innerHTML = matchLogs.map(item => `
-      <div style="background:#1e293b; border:1px solid #334155; border-radius:6px; padding:8px 10px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
+      <div style="background:rgba(17, 24, 39, 0.9); border:1px solid var(--card-border); border-radius:6px; padding:8px 10px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
         <div>
           <b>${item.title}</b>
           <span style="font-size:11px; color:var(--text-muted); display:block;">出賽 ${item.matches} 將</span>
@@ -898,9 +1087,9 @@
     const zeroY = h - 25 - ((0 - min) / range) * (h - 50);
 
     const circlesSvg = coords.map(c => {
-      const color = c.total > 0 ? 'var(--win)' : (c.total < 0 ? 'var(--lose)' : 'var(--text-muted)');
+      const color = c.total > 0 ? 'var(--win)' : (c.total < 0 ? 'var(--lose)' : '#F8FAFC');
       return `
-        <circle cx="${c.x}" cy="${c.y}" r="6" fill="${color}" stroke="#0f172a" stroke-width="2" style="cursor:pointer;"
+        <circle cx="${c.x}" cy="${c.y}" r="6" fill="${color}" stroke="#070B14" stroke-width="2" style="cursor:pointer;"
           onmouseenter="showChartTooltip(event, '${c.sessionName}', '${c.date}', ${c.delta}, ${c.total}, ${c.idx})"
           onmouseleave="hideChartTooltip()"
           onclick="showChartTooltip(event, '${c.sessionName}', '${c.date}', ${c.delta}, ${c.total}, ${c.idx})"
@@ -910,8 +1099,8 @@
 
     chartContainer.innerHTML = `
       <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:100%;">
-        <line x1="25" y1="${zeroY}" x2="${w-25}" y2="${zeroY}" stroke="#475569" stroke-dasharray="4" />
-        <polyline fill="none" stroke="var(--primary)" stroke-width="3" points="${polylinePoints}" />
+        <line x1="25" y1="${zeroY}" x2="${w-25}" y2="${zeroY}" stroke="rgba(248, 250, 252, 0.2)" stroke-dasharray="4" />
+        <polyline fill="none" stroke="#F8FAFC" stroke-width="2.5" points="${polylinePoints}" />
         ${circlesSvg}
       </svg>
     `;
@@ -1008,23 +1197,23 @@
     })[0] || { name: '尚無', winRate: '0.0%', winsCount: 0 };
 
     const awardsHtml = `
-      <div class="award-card full-width">
-        <div class="award-title">🏆 榜一魔王 (各位小嫩嫩看準目標)</div>
-        <div class="award-player">${topScore.name} <span style="color:var(--gold); font-size:16px;">(${topScore.totalScore > 0 ? '+' : ''}${topScore.totalScore} 點)</span></div>
+      <div class="award-card full-width king-red">
+        <div class="award-title" style="color:#FF5C7C;">🏆 榜一魔王 (各位小嫩嫩看準目標)</div>
+        <div class="award-player">${topScore.name} <span style="color:var(--win); font-size:16px;">(${topScore.totalScore > 0 ? '+' : ''}${topScore.totalScore} 點)</span></div>
         <div class="award-stat">累計出賽 ${topScore.sessionsPlayed || 0} 場 ｜ 個人 ${topScore.matchesPlayed || 0} 將 ｜ 獲 ${realWinCounts[topScore.name] || 0} 次單場冠軍</div>
       </div>
-      <div class="award-card">
-        <div class="award-title">🥇 奪冠王 (天天都在旺?)</div>
+      <div class="award-card king-green">
+        <div class="award-title" style="color:var(--lose);">🥇 奪冠王 (天天都在旺?)</div>
         <div class="award-player">${topWins.name}</div>
         <div class="award-stat">單場第一：<b>${actualTopWinsCount}</b> 次</div>
       </div>
-      <div class="award-card">
-        <div class="award-title">🛡️ 不敗戰神 (沒在輸)</div>
+      <div class="award-card king-white">
+        <div class="award-title" style="color:#F8FAFC;">🛡️ 不敗戰神 (沒在輸)</div>
         <div class="award-player">${topWinRate.name}</div>
         <div class="award-stat">正分勝率：<b>${topWinRate.winRate}</b> (累計 ${topWinRate.winsCount || 0} 場正分)</div>
       </div>
-      <div class="award-card full-width">
-        <div class="award-title">⚡ 單場爆發王 (一天就讓你們都下去)</div>
+      <div class="award-card full-width king-red">
+        <div class="award-title" style="color:#FF5C7C;">⚡ 單場爆發王 (一天就讓你們都下去)</div>
         <div class="award-player">${bestSinglePlayer} <span style="color:var(--win); font-size:16px;">(+${bestSingleScore} 點)</span></div>
         <div class="award-stat">締造於：${bestSingleSession || '尚無紀錄'}</div>
       </div>
@@ -1059,11 +1248,11 @@
             <div>
               <b style="color:#fff;">⚔️ ${sess.name}</b>
               <span style="font-size:12px; color:var(--text-muted); margin-left:6px;">
-                (${sess.date} ｜ 全場總計: <b style="color:var(--gold);">${sess.sessionTotalMatches || 1} 將</b>)
+                (${sess.date} ｜ 全場總計: <b style="color:#F8FAFC;">${sess.sessionTotalMatches || 1} 將</b>)
               </span>
             </div>
           </div>
-          <div style="padding:10px 12px; font-size:13px; line-height:1.6; background:#0b1120;">
+          <div style="padding:10px 12px; font-size:13px; line-height:1.6; background:rgba(7, 11, 20, 0.95);">
             ${resultsHtml}
           </div>
         </div>
