@@ -237,6 +237,24 @@
       color: var(--primary);
     }
 
+    /* 雙欄選手戰績網格 (兩個選手一列，防斷行) */
+    .results-grid-2col {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px 10px;
+    }
+    .result-player-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(17, 24, 39, 0.75);
+      border: 1px solid rgba(248, 250, 252, 0.08);
+      border-radius: 5px;
+      padding: 4px 8px;
+      white-space: nowrap;
+      font-size: 12.5px;
+    }
+
     .session-archive-card { background: rgba(7, 11, 20, 0.85); border: 1px solid var(--card-border); border-radius: 8px; margin-bottom: 10px; overflow: hidden; }
     .session-archive-header { padding: 12px; display: flex; justify-content: space-between; align-items: center; background: rgba(30, 41, 59, 0.6); user-select: none; }
 
@@ -305,7 +323,7 @@
 <div class="container">
   <div style="text-align: center; margin-bottom: 14px;">
     <div class="header-brand">
-      <h2 style="margin: 0; letter-spacing: 0.5px;">BeeBee 麻將聯賽</h2>
+      <h2 style="margin: 0; letter-spacing: 0.5px;">月半娛樂城</h2>
       <!-- 自製 SVG 「中・發・白」三元牌發光徽章 -->
       <div class="dragon-badges" title="三元牌：中・發・白">
         <!-- 紅中 -->
@@ -857,20 +875,25 @@
 
         if (daySettledSessions.length > 0) {
           detailsHtml += daySettledSessions.map(sess => {
-            const resultsStr = (sess.results || []).map(r => {
+            const resultsGridHtml = (sess.results || []).map(r => {
               const color = r.finalScore > 0 ? 'var(--win)' : (r.finalScore < 0 ? 'var(--lose)' : 'var(--text-muted)');
               const signScore = r.finalScore > 0 ? `+${r.finalScore}` : r.finalScore;
-              return `<span>${r.name}(${r.matchesPlayed}將): <b style="color:${color};">${signScore}</b></span>`;
-            }).join(" ｜ ");
+              return `
+                <div class="result-player-item">
+                  <span>${r.name} <span style="color:var(--text-muted); font-size:11px;">(${r.matchesPlayed}將)</span></span>
+                  <b style="color:${color}; font-family:monospace; font-size:13px;">${signScore}</b>
+                </div>
+              `;
+            }).join("");
 
             return `
               <div style="background:rgba(7, 11, 20, 0.9); border:1px solid rgba(0, 230, 118, 0.45); border-radius:6px; padding:8px 10px; margin-top:6px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; margin-bottom:4px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; margin-bottom:6px;">
                   <b style="color:#fff;">⚔️ ${sess.name}</b>
                   <span style="background:rgba(0, 230, 118, 0.15); color:var(--lose); border:1px solid rgba(0, 230, 118, 0.4); font-size:10px; font-weight:bold; padding:1px 6px; border-radius:4px;">✅ 已完賽 (${sess.sessionTotalMatches || 1}將)</span>
                 </div>
-                <div style="font-size:12px; line-height:1.6; color:#e2e8f0;">
-                  ${resultsStr}
+                <div class="results-grid-2col">
+                  ${resultsGridHtml}
                 </div>
               </div>
             `;
@@ -1222,6 +1245,7 @@
     container.innerHTML = awardsHtml;
   }
 
+  // 完整戰報：兩個選手一列，防止斷行
   function renderArchivedSessions(sessions) {
     const container = document.getElementById("archivedSessionsContainer");
     if (!container) return;
@@ -1235,12 +1259,16 @@
     }
 
     container.innerHTML = sessions.map(sess => {
-      const resultsHtml = (sess.results || []).map(r => {
+      const resultsGridHtml = (sess.results || []).map(r => {
         const color = r.finalScore > 0 ? 'var(--win)' : (r.finalScore < 0 ? 'var(--lose)' : 'var(--text-muted)');
+        const signScore = r.finalScore > 0 ? `+${r.finalScore}` : r.finalScore;
         return `
-          <span>${r.name} (${r.matchesPlayed}將): <b style="color:${color};">${r.finalScore > 0 ? '+'+r.finalScore : r.finalScore}</b></span>
+          <div class="result-player-item">
+            <span>${r.name} <span style="color:var(--text-muted); font-size:11px;">(${r.matchesPlayed}將)</span></span>
+            <b style="color:${color}; font-family:monospace; font-size:13.5px;">${signScore}</b>
+          </div>
         `;
-      }).join(" ｜ ");
+      }).join("");
 
       return `
         <div class="session-archive-card">
@@ -1252,8 +1280,10 @@
               </span>
             </div>
           </div>
-          <div style="padding:10px 12px; font-size:13px; line-height:1.6; background:rgba(7, 11, 20, 0.95);">
-            ${resultsHtml}
+          <div style="padding:10px 12px; background:rgba(7, 11, 20, 0.95);">
+            <div class="results-grid-2col">
+              ${resultsGridHtml}
+            </div>
           </div>
         </div>
       `;
