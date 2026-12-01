@@ -384,7 +384,7 @@
   </div>
 </div>
 
-<!-- 彈窗 2：編輯歷史場次 -->
+<!-- 彈窗 2：編輯歷史場次 (已升級為直接點擊日曆修改完整日期) -->
 <div class="modal-overlay" id="editSessionModal">
   <div class="modal">
     <div class="modal-header">
@@ -396,8 +396,8 @@
       <input type="text" id="editSessionNameInput">
     </div>
     <div class="form-row">
-      <label>日期標籤 (如 10/16)：</label>
-      <input type="text" id="editSessionDateInput">
+      <label>📅 牌局日期 (點選即可調整日曆)：</label>
+      <input type="date" id="editSessionDateInput" style="cursor: pointer;" onclick="if(this.showPicker) this.showPicker()">
     </div>
     <div class="form-row">
       <label>🏁 該場總將數：</label>
@@ -536,7 +536,6 @@
     initFirebaseSync();
   }
 
-  // 安全同步：只繼承與補齊欄位，絕不主動清空雲端既有資料
   function initFirebaseSync() {
     dbRef.on("value", snapshot => {
       const val = snapshot.val();
@@ -804,7 +803,6 @@
         });
       });
 
-      // 若是從預約轉過來的場次，標記該預約已完賽連結
       if (DB.currentSession.bookingId && DB.bookings) {
         const bTarget = DB.bookings.find(b => b.id === DB.currentSession.bookingId);
         if (bTarget) {
@@ -842,7 +840,7 @@
     }
   }
 
-  // --- 📅 預約管理 (欄位統一與開啟新場次一致，最新排最上方) ---
+  // --- 📅 預約管理 ---
   function autoFillBookingName() {
     const rawDate = document.getElementById("bookingDateInput").value;
     const nameInput = document.getElementById("bookingNameInput");
@@ -918,7 +916,6 @@
       alert(`預約已發布：【${name}】`);
     }
 
-    // 依日期由新到舊排序（最新的放最上方）
     DB.bookings.sort((a, b) => new Date(b.date) - new Date(a.date));
 
     resetBookingForm();
@@ -966,7 +963,6 @@
     document.getElementById("cancelEditBookingBtn").style.display = "none";
   }
 
-  // 一鍵從預約直接轉入「當場結算」進行場次紀錄
   function startSessionFromBooking(idx) {
     const b = DB.bookings[idx];
     if (!b) return;
@@ -1008,7 +1004,6 @@
       return;
     }
 
-    // 確保最新日期排最上方
     bookings.sort((a, b) => new Date(b.date) - new Date(a.date));
 
     container.innerHTML = bookings.map((b, idx) => {
@@ -1284,11 +1279,21 @@
     }).join("");
   }
 
+  // --- 編輯歷史場次：直接使用日曆選擇器 YYYY-MM-DD ---
   function openEditSessionModal(sIdx) {
     currentlyEditingSessionIndex = sIdx;
     const sess = DB.archivedSessions[sIdx];
     document.getElementById("editSessionNameInput").value = sess.name || "";
-    document.getElementById("editSessionDateInput").value = sess.date || "";
+
+    // 自動轉換為 YYYY-MM-DD 供日曆選擇器帶入預設值
+    let dateVal = sess.fullDate || "";
+    if (!dateVal.includes("-") && sess.date && sess.date.includes("/")) {
+      const parts = sess.date.split("/");
+      const y = new Date().getFullYear();
+      dateVal = `${y}-${String(parts[0]).padStart(2, '0')}-${String(parts[1]).padStart(2, '0')}`;
+    }
+    document.getElementById("editSessionDateInput").value = dateVal;
+
     document.getElementById("editSessionTotalMatchesInput").value = sess.sessionTotalMatches || 1;
     document.getElementById("editDongPartInput").value = sess.dongPart || 0;
     document.getElementById("editHardwarePartInput").value = sess.hardwarePart || 0;
@@ -1319,13 +1324,14 @@
     const sess = DB.archivedSessions[sIdx];
 
     sess.name = document.getElementById("editSessionNameInput").value.trim() || sess.name;
-    sess.date = document.getElementById("editSessionDateInput").value.trim() || sess.date;
-    // 同步校正 fullDate (例如將 11/25 轉為當年 YYYY-11-25)
-    if (sess.date.includes("/")) {
-      const parts = sess.date.split("/");
-      const year = (sess.fullDate && sess.fullDate.includes("-")) ? sess.fullDate.split("-")[0] : new Date().getFullYear();
-      sess.fullDate = `${year}-${String(parts[0]).padStart(2, '0')}-${String(parts[1]).padStart(2, '0')}`;
+    
+    // 取得日曆選擇的完整日期，同步更新 fullDate 與簡短顯示日期 date
+    const rawDate = document.getElementById("editSessionDateInput").value;
+    if (rawDate) {
+      sess.fullDate = rawDate;
+      sess.date = formatMDFromYMD(rawDate);
     }
+
     sess.sessionTotalMatches = parseInt(document.getElementById("editSessionTotalMatchesInput").value) || 1;
 
     const newDongPart = parseInt(document.getElementById("editDongPartInput").value) || 0;
@@ -1341,12 +1347,19 @@
       r.finalScore = scEl ? (parseInt(scEl.value) || 0) : 0;
     });
 
+    // 修改後依日期新到舊重新排列歷場戰報
+    DB.archivedSessions.sort((a, b) => {
+      const dateA = a.fullDate || a.date || "";
+      const dateB = b.fullDate || b.date || "";
+      return dateB.localeCompare(dateA);
+    });
+
     recalculateAllLifetimeStats();
 
     closeEditSessionModal();
     renderAllLocal();
     saveDBToCloud();
-    alert("歷場戰報已成功修改，東哥金庫與選手生涯總榜已重新校準！");
+    alert("歷場戰報已成功修改，日期、東哥金庫與選手生涯總榜已重新校準！");
   }
 
   function recalculateAllLifetimeStats() {
