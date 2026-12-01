@@ -1320,6 +1320,12 @@
 
     sess.name = document.getElementById("editSessionNameInput").value.trim() || sess.name;
     sess.date = document.getElementById("editSessionDateInput").value.trim() || sess.date;
+    // 同步校正 fullDate (例如將 11/25 轉為當年 YYYY-11-25)
+    if (sess.date.includes("/")) {
+      const parts = sess.date.split("/");
+      const year = (sess.fullDate && sess.fullDate.includes("-")) ? sess.fullDate.split("-")[0] : new Date().getFullYear();
+      sess.fullDate = `${year}-${String(parts[0]).padStart(2, '0')}-${String(parts[1]).padStart(2, '0')}`;
+    }
     sess.sessionTotalMatches = parseInt(document.getElementById("editSessionTotalMatchesInput").value) || 1;
 
     const newDongPart = parseInt(document.getElementById("editDongPartInput").value) || 0;
