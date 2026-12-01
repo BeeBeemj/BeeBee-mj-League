@@ -651,8 +651,13 @@
         const curMD = fmtMD(curDate);
         const isToday = (curYMD === todayStr);
 
-        // 比對當日的所有完賽戰報 (對應 YYYY-MM-DD 或 M/D)
-        const daySettledSessions = archivedSessions.filter(s => s.fullDate === curYMD || s.date === curMD);
+        // 修正後：優先比對完整日期 fullDate，杜絕同一場次重複出現在兩天
+        const daySettledSessions = archivedSessions.filter(s => {
+          if (s.fullDate && s.fullDate.includes("-")) {
+            return s.fullDate === curYMD;
+          }
+          return s.date === curMD;
+        });
         // 找出當日尚未轉結算的預約
         const dayBookings = bookings.filter(b => b.date === curYMD && !b.settled && !daySettledSessions.some(s => s.bookingId === b.id));
 
