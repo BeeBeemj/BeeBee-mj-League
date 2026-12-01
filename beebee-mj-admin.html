@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>BeeBee 麻將聯賽 - 後台系統</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🀄</text></svg>">
   <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
   <style>
@@ -70,6 +71,7 @@
     .btn-sm { padding: 4px 8px; border-radius: 6px; font-size: 12px; border: 1px solid var(--card-border); cursor: pointer; }
     .btn-del { background: #b91c1c; color: #fff; border-color: #991b1b; }
     .btn-edit { background: #0284c7; color: #fff; border-color: #0369a1; }
+    .btn-record { background: #d97706; color: #fff; border-color: #b45309; font-weight: bold; }
     .btn-toggle-vis { background: #334155; color: #fff; border-color: #475569; }
     .btn-toggle-vis.visible { background: #065f46; color: #a7f3d0; border-color: #059669; }
 
@@ -80,7 +82,6 @@
     .progress-bar-bg { width: 100%; height: 12px; background: #0f172a; border-radius: 6px; overflow: hidden; margin: 6px 0; border: 1px solid var(--card-border); }
     .progress-bar-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #22c55e); transition: width 0.3s; }
 
-    /* 預約管理項目 */
     .booking-admin-item {
       background: #0f172a; border: 1px solid var(--card-border); border-radius: 8px; padding: 12px; margin-bottom: 8px;
     }
@@ -141,7 +142,6 @@
           <tbody id="settleInputRows"></tbody>
         </table>
 
-        <!-- 東哥與硬體分帳輸入區 (自由數值輸入) -->
         <div id="dongInputBlock" style="margin-top:14px; background:#0f172a; padding:12px; border-radius:8px; border:1px solid #4f46e5;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
             <div>
@@ -185,7 +185,7 @@
     </div>
   </div>
 
-  <!-- 頁面 2：預約管理 (支援點擊彈出日曆、日期名稱、修改編輯) -->
+  <!-- 頁面 2：預約管理 (欄位統一與開啟新場次一致，且最新排最上方) -->
   <div id="pageBooking" style="display: none;">
     <div class="card">
       <div class="card-title">
@@ -193,27 +193,24 @@
         <button id="cancelEditBookingBtn" class="btn-sm" style="display:none; background:#475569; color:#fff;" onclick="resetBookingForm()">✕ 取消編輯</button>
       </div>
       
-      <!-- 隱藏的編輯 ID 紀錄欄位 -->
       <input type="hidden" id="editingBookingId" value="">
 
       <div class="form-row">
-        <label>📅 預約打牌日期 (點選任一處即可彈出日曆)：</label>
-        <input type="date" id="bookingDateInput" style="cursor: pointer;" onclick="if(this.showPicker) this.showPicker()">
+        <label>📅 牌局日期 (點選任一處即可彈出日曆)：</label>
+        <input type="date" id="bookingDateInput" style="cursor: pointer;" onclick="if(this.showPicker) this.showPicker()" onchange="autoFillBookingName()">
       </div>
       <div class="form-row">
-        <label>🏷️ 日期名稱 / 場次主題 (選填)：</label>
-        <input type="text" id="bookingTitleInput" placeholder="例如：週五激戰夜、週末下午打雀、連莊之戰">
+        <label>場次名稱：</label>
+        <input type="text" id="bookingNameInput" placeholder="例如：12/1 麻將聚會">
+      </div>
+      <div class="form-row" style="background:#0f172a; padding:10px; border-radius:8px; border:1px solid #4f46e5; margin:12px 0;">
+        <label style="color:#fff; font-weight:bold; display:flex; align-items:center; cursor:pointer;">
+          <input type="checkbox" id="bookingIsHomeCheckbox" checked style="width:20px; height:20px; margin-right:8px;">
+          🏠 在主場打牌 (計算東錢分帳)
+        </label>
       </div>
       <div class="form-row">
-        <label>⏰ 預計時段 / 集合時間：</label>
-        <input type="text" id="bookingTimeInput" placeholder="例如：晚上 19:30、下午 14:00">
-      </div>
-      <div class="form-row">
-        <label>📝 牌局備註 / 底台：</label>
-        <input type="text" id="bookingNoteInput" placeholder="例如：100/20 主場、打兩將">
-      </div>
-      <div class="form-row">
-        <label>👥 參加選手勾選 (可複選)：</label>
+        <label style="font-weight:bold; color:#fff;">勾選預約打牌之選手：</label>
         <div id="bookingRosterCheckboxes" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:6px; margin-top:6px;"></div>
       </div>
       <button class="btn-submit" id="saveBookingSubmitBtn" style="width: 100%; margin-top: 8px;" onclick="saveBookingData()">💾 發布牌局預約</button>
@@ -221,7 +218,7 @@
 
     <div class="card">
       <div class="card-title">
-        <span>📋 已登記預約列表 (由近至遠排列)</span>
+        <span>📋 已登記預約列表 (最新排最上方)</span>
         <span id="bookingCountBadge" style="color:var(--gold); font-size:12px;">共 0 場</span>
       </div>
       <div id="bookingListContainer"></div>
@@ -363,8 +360,8 @@
       <span style="cursor: pointer; font-size: 18px;" onclick="closeStartSessionModal()">✕</span>
     </div>
     <div class="form-row">
-      <label>📅 牌局日期：</label>
-      <input type="date" id="modalSessionDateInput">
+      <label>📅 牌局日期 (點選任一處即可彈出日曆)：</label>
+      <input type="date" id="modalSessionDateInput" style="cursor: pointer;" onclick="if(this.showPicker) this.showPicker()">
     </div>
     <div class="form-row">
       <label>場次名稱：</label>
@@ -407,7 +404,6 @@
       <input type="number" id="editSessionTotalMatchesInput" min="1">
     </div>
 
-    <!-- 東錢修改區 -->
     <div style="background:#0f172a; padding:10px; border-radius:8px; border:1px solid #4f46e5; margin-bottom:12px;">
       <b style="color:var(--gold); font-size:13px; display:block; margin-bottom:6px;">💰 該場東錢分配修改：</b>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
@@ -474,7 +470,7 @@
     appId: "1:455969527844:web:81d87e8b14620a6d6ba0b1"
   };
   const ADMIN_PASSWORD = "3333";
-  const LOCAL_CACHE_KEY = "BEEBEE_MJ_CACHE_V26_BOOKING";
+  const LOCAL_CACHE_KEY = "BEEBEE_MJ_CACHE_SAFE_SYNC";
 
   firebase.initializeApp(firebaseConfig);
   const dbRef = firebase.database().ref("league_data");
@@ -484,7 +480,7 @@
     "酒空馨", "于兄", "阿康", "JG", "學長", "萱", "Doggy"
   ];
 
-  function createCleanDB() {
+  function createDefaultDB() {
     const stats = {};
     const visibility = {};
     DEFAULT_ROSTER.forEach(name => {
@@ -492,13 +488,12 @@
       visibility[name] = true;
     });
     return {
-      version: 26,
       roster: [...DEFAULT_ROSTER],
       playerVisibility: visibility,
       currentSession: null,
       totalLeagueMatches: 0,
       playerStats: stats,
-      bookings: [], // 牌局預約清單
+      bookings: [],
       vault: {
         totalDong: 0,
         totalHardware: 0,
@@ -509,7 +504,7 @@
     };
   }
 
-  let DB = createCleanDB();
+  let DB = createDefaultDB();
   let viewingPlayerDetailName = null;
   let currentlyEditingSessionIndex = null;
 
@@ -541,16 +536,25 @@
     initFirebaseSync();
   }
 
+  // 安全同步：只繼承與補齊欄位，絕不主動清空雲端既有資料
   function initFirebaseSync() {
     dbRef.on("value", snapshot => {
       const val = snapshot.val();
       if (val) {
-        // 直接繼承雲端現有資料，缺欄位自動補齊，絕不覆蓋重置
         DB = val;
+        if (!DB.roster || DB.roster.length === 0) DB.roster = [...DEFAULT_ROSTER];
         if (!DB.bookings) DB.bookings = [];
         if (!DB.archivedSessions) DB.archivedSessions = [];
         if (!DB.playerStats) DB.playerStats = {};
+        if (!DB.playerVisibility) DB.playerVisibility = {};
         if (!DB.vault) DB.vault = { totalDong: 0, totalHardware: 0, hardwareLimit: 1800, logs: [] };
+        
+        DB.roster.forEach(name => {
+          if (DB.playerVisibility[name] === undefined) DB.playerVisibility[name] = true;
+          if (!DB.playerStats[name]) DB.playerStats[name] = { totalScore: 0, sessionsPlayed: 0, matchesPlayed: 0, winsCount: 0 };
+        });
+
+        localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(DB));
         renderAllLocal();
       }
     });
@@ -586,6 +590,12 @@
     if (tab === 'roster') renderRosterView();
   }
 
+  function formatMDFromYMD(ymd) {
+    if (!ymd || !ymd.includes("-")) return ymd || "";
+    const parts = ymd.split("-");
+    return `${parseInt(parts[1])}/${parseInt(parts[2])}`;
+  }
+
   function openStartSessionModal() {
     const today = new Date();
     const yyyy = today.getFullYear();
@@ -614,14 +624,7 @@
 
   function confirmStartSession() {
     const rawDate = document.getElementById("modalSessionDateInput").value || "";
-    let displayDate = "";
-    if (rawDate) {
-      const parts = rawDate.split("-");
-      displayDate = `${parseInt(parts[1])}/${parseInt(parts[2])}`;
-    } else {
-      const now = new Date();
-      displayDate = `${now.getMonth()+1}/${now.getDate()}`;
-    }
+    const displayDate = rawDate ? formatMDFromYMD(rawDate) : `${new Date().getMonth()+1}/${new Date().getDate()}`;
 
     const name = document.getElementById("modalSessionNameInput").value.trim() || `${displayDate} 麻將聚會`;
     const isHome = document.getElementById("modalSessionIsHomeCheckbox").checked;
@@ -634,6 +637,7 @@
 
     DB.currentSession = {
       id: "SESSION_" + Date.now(),
+      bookingId: "",
       name: name,
       date: displayDate,
       fullDate: rawDate || displayDate,
@@ -800,35 +804,18 @@
         });
       });
 
-      sessionResults.forEach(res => {
-        if (!DB.playerStats[res.name]) {
-          DB.playerStats[res.name] = { totalScore: 0, sessionsPlayed: 0, matchesPlayed: 0, winsCount: 0 };
+      // 若是從預約轉過來的場次，標記該預約已完賽連結
+      if (DB.currentSession.bookingId && DB.bookings) {
+        const bTarget = DB.bookings.find(b => b.id === DB.currentSession.bookingId);
+        if (bTarget) {
+          bTarget.settled = true;
         }
-        DB.playerStats[res.name].totalScore += res.finalScore;
-        DB.playerStats[res.name].sessionsPlayed += 1;
-        DB.playerStats[res.name].matchesPlayed += res.matchesPlayed;
-        if (res.finalScore > 0) DB.playerStats[res.name].winsCount += 1;
-      });
-
-      DB.totalLeagueMatches = (DB.totalLeagueMatches || 0) + sessionTotalMatches;
-
-      if (isHome && totalDong > 0) {
-        if (!DB.vault) DB.vault = { totalDong: 0, totalHardware: 0, hardwareLimit: 1800, logs: [] };
-        DB.vault.totalDong = (DB.vault.totalDong || 0) + dgPart;
-        DB.vault.totalHardware = Math.min(1800, (DB.vault.totalHardware || 0) + hwPart);
-        if (!DB.vault.logs) DB.vault.logs = [];
-        DB.vault.logs.unshift({
-          sessionName: DB.currentSession.name || "麻將聚會",
-          date: DB.currentSession.date || "",
-          totalDong: totalDong,
-          dongPart: dgPart,
-          hardwarePart: hwPart,
-          matches: sessionTotalMatches
-        });
       }
 
       if (!DB.archivedSessions) DB.archivedSessions = [];
       DB.archivedSessions.unshift({
+        id: DB.currentSession.id || ("SESSION_" + Date.now()),
+        bookingId: DB.currentSession.bookingId || "",
         name: DB.currentSession.name || "麻將聚會",
         date: DB.currentSession.date || "",
         fullDate: DB.currentSession.fullDate || DB.currentSession.date || "",
@@ -843,6 +830,7 @@
       const finishedSessionName = DB.currentSession.name;
       DB.currentSession = null;
 
+      recalculateAllLifetimeStats();
       renderAllLocal();
       saveDBToCloud();
 
@@ -854,23 +842,34 @@
     }
   }
 
-  // --- 📅 預約管理功能升級 (可編輯 + 日期名稱 + 彈出日曆) ---
+  // --- 📅 預約管理 (欄位統一與開啟新場次一致，最新排最上方) ---
+  function autoFillBookingName() {
+    const rawDate = document.getElementById("bookingDateInput").value;
+    const nameInput = document.getElementById("bookingNameInput");
+    if (rawDate && !document.getElementById("editingBookingId").value) {
+      nameInput.value = `${formatMDFromYMD(rawDate)} 麻將聚會`;
+    }
+  }
+
   function renderBookingAdminView() {
     const today = new Date();
     const yyyy = today.getFullYear();
     const mm = String(today.getMonth() + 1).padStart(2, '0');
     const dd = String(today.getDate()).padStart(2, '0');
+    const defaultDateStr = `${yyyy}-${mm}-${dd}`;
     
-    // 若尚未填寫日期且非編輯模式，預設帶入今日
     if (!document.getElementById("bookingDateInput").value && !document.getElementById("editingBookingId").value) {
-      document.getElementById("bookingDateInput").value = `${yyyy}-${mm}-${dd}`;
+      document.getElementById("bookingDateInput").value = defaultDateStr;
+      document.getElementById("bookingNameInput").value = `${today.getMonth()+1}/${today.getDate()} 麻將聚會`;
     }
 
     const container = document.getElementById("bookingRosterCheckboxes");
     const roster = DB.roster || DEFAULT_ROSTER;
+    const currentChecked = Array.from(document.querySelectorAll(".booking-player-chk:checked")).map(el => el.value);
+
     container.innerHTML = roster.map(name => `
       <label style="display:flex; align-items:center; background:#0f172a; padding:6px 8px; border-radius:6px; cursor:pointer;">
-        <input type="checkbox" value="${name}" class="booking-player-chk" id="chk-p-${name}" style="width:16px; height:16px; margin-right:6px;">
+        <input type="checkbox" value="${name}" class="booking-player-chk" ${currentChecked.includes(name) ? 'checked' : ''} style="width:16px; height:16px; margin-right:6px;">
         ${name}
       </label>
     `).join("");
@@ -878,90 +877,87 @@
     renderBookingList();
   }
 
-  // 儲存預約 (自動判定為「新增」或「修改儲存」)
   function saveBookingData() {
     const rawDate = document.getElementById("bookingDateInput").value;
-    if (!rawDate) { alert("請選擇預約日期！"); return; }
+    if (!rawDate) { alert("請選擇牌局日期！"); return; }
 
-    const title = document.getElementById("bookingTitleInput").value.trim() || "";
-    const time = document.getElementById("bookingTimeInput").value.trim() || "晚上場";
-    const note = document.getElementById("bookingNoteInput").value.trim() || "";
+    const displayDate = formatMDFromYMD(rawDate);
+    const name = document.getElementById("bookingNameInput").value.trim() || `${displayDate} 麻將聚會`;
+    const isHome = document.getElementById("bookingIsHomeCheckbox").checked;
     const players = Array.from(document.querySelectorAll(".booking-player-chk:checked")).map(el => el.value);
     const editingId = document.getElementById("editingBookingId").value;
 
     if (!DB.bookings) DB.bookings = [];
 
     if (editingId) {
-      // 編輯模式：更新現有資料
       const targetIndex = DB.bookings.findIndex(b => b.id === editingId);
       if (targetIndex !== -1) {
         DB.bookings[targetIndex] = {
           ...DB.bookings[targetIndex],
           date: rawDate,
-          title: title,
-          time: time,
-          note: note,
+          displayDate: displayDate,
+          name: name,
+          isHome: isHome,
           players: players,
           updatedAt: new Date().toISOString()
         };
-        alert(`預約已成功更新！日期：${rawDate} ${title ? '(' + title + ')' : ''}`);
+        alert(`預約已更新：【${name}】`);
       }
     } else {
-      // 新增模式：建立新紀錄
       const newBooking = {
         id: "BOOK_" + Date.now(),
         date: rawDate,
-        title: title,
-        time: time,
-        note: note,
+        displayDate: displayDate,
+        name: name,
+        isHome: isHome,
         players: players,
+        settled: false,
         createdAt: new Date().toISOString()
       };
       DB.bookings.unshift(newBooking);
-      alert(`預約已發布！日期：${rawDate} ${title ? '(' + title + ')' : ''}`);
+      alert(`預約已發布：【${name}】`);
     }
 
-    // 依預約日期重新排序 (近到遠)
-    DB.bookings.sort((a, b) => new Date(a.date) - new Date(b.date));
+    // 依日期由新到舊排序（最新的放最上方）
+    DB.bookings.sort((a, b) => new Date(b.date) - new Date(a.date));
 
     resetBookingForm();
     renderBookingList();
     saveDBToCloud();
   }
 
-  // 進入編輯模式：將資料回填至表單
   function startEditBooking(idx) {
     const b = DB.bookings[idx];
     if (!b) return;
 
     document.getElementById("editingBookingId").value = b.id;
     document.getElementById("bookingDateInput").value = b.date || "";
-    document.getElementById("bookingTitleInput").value = b.title || "";
-    document.getElementById("bookingTimeInput").value = b.time || "";
-    document.getElementById("bookingNoteInput").value = b.note || "";
+    document.getElementById("bookingNameInput").value = b.name || b.title || "";
+    document.getElementById("bookingIsHomeCheckbox").checked = (b.isHome !== false);
 
-    // 勾選對應選手
     const selectedPlayers = b.players || [];
     document.querySelectorAll(".booking-player-chk").forEach(chk => {
       chk.checked = selectedPlayers.includes(chk.value);
     });
 
-    // 介面切換為編輯模式
     document.getElementById("bookingFormModeTitle").innerHTML = `<span style="color:var(--gold);">✏️ 正在修改預約 (${b.date})</span>`;
     document.getElementById("saveBookingSubmitBtn").innerText = "💾 儲存修改內容";
     document.getElementById("saveBookingSubmitBtn").style.background = "var(--gold)";
     document.getElementById("cancelEditBookingBtn").style.display = "inline-block";
 
-    // 滑動至表單頂部
     document.getElementById("pageBooking").scrollIntoView({ behavior: 'smooth' });
   }
 
-  // 重置表單為「新增模式」
   function resetBookingForm() {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+
     document.getElementById("editingBookingId").value = "";
-    document.getElementById("bookingTitleInput").value = "";
-    document.getElementById("bookingTimeInput").value = "";
-    document.getElementById("bookingNoteInput").value = "";
+    document.getElementById("bookingDateInput").value = `${yyyy}-${mm}-${dd}`;
+    document.getElementById("bookingNameInput").value = `${today.getMonth()+1}/${today.getDate()} 麻將聚會`;
+    document.getElementById("bookingIsHomeCheckbox").checked = true;
     document.querySelectorAll(".booking-player-chk").forEach(el => el.checked = false);
 
     document.getElementById("bookingFormModeTitle").innerText = "➕ 新增打牌預約";
@@ -970,7 +966,38 @@
     document.getElementById("cancelEditBookingBtn").style.display = "none";
   }
 
-  // 渲染預約列表 (包含編輯與刪除按鈕)
+  // 一鍵從預約直接轉入「當場結算」進行場次紀錄
+  function startSessionFromBooking(idx) {
+    const b = DB.bookings[idx];
+    if (!b) return;
+
+    if (DB.currentSession) {
+      if (!confirm(`目前已有進行中的場次【${DB.currentSession.name}】，確定要覆蓋並改紀錄這場預約嗎？`)) return;
+    }
+
+    const players = b.players || [];
+    if (players.length < 4) {
+      if (!confirm(`此預約目前僅勾選 ${players.length} 位選手（不足4人），確定仍要直接帶入結算嗎？`)) return;
+    }
+
+    const displayDate = b.displayDate || formatMDFromYMD(b.date);
+    const sessionName = b.name || b.title || `${displayDate} 麻將聚會`;
+
+    DB.currentSession = {
+      id: "SESSION_" + Date.now(),
+      bookingId: b.id,
+      name: sessionName,
+      date: displayDate,
+      fullDate: b.date,
+      isHome: (b.isHome !== false),
+      players: [...players]
+    };
+
+    renderAllLocal();
+    saveDBToCloud();
+    switchTab('settle');
+  }
+
   function renderBookingList() {
     const container = document.getElementById("bookingListContainer");
     const bookings = DB.bookings || [];
@@ -981,30 +1008,40 @@
       return;
     }
 
+    // 確保最新日期排最上方
+    bookings.sort((a, b) => new Date(b.date) - new Date(a.date));
+
     container.innerHTML = bookings.map((b, idx) => {
       const count = (b.players || []).length;
-      let statusBadge = `<span style="color:var(--lose); font-weight:bold;">已滿桌 (4人)</span>`;
+      const isSettled = b.settled || (DB.archivedSessions || []).some(s => s.bookingId === b.id || s.fullDate === b.date);
+
+      let statusBadge = `<span style="color:var(--lose); font-weight:bold;">滿桌 (${count}人)</span>`;
       if (count < 4) statusBadge = `<span style="color:var(--gold); font-weight:bold;">${count}/4人 (缺 ${4 - count})</span>`;
-      if (count > 4) statusBadge = `<span style="color:var(--primary); font-weight:bold;">${count}P混戰</span>`;
+
+      const displayName = b.name || b.title || `${formatMDFromYMD(b.date)} 麻將聚會`;
+      const homeBadge = (b.isHome !== false) ? "🏠 主場" : "🚗 外場";
 
       return `
-        <div class="booking-admin-item">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <div class="booking-admin-item" style="${isSettled ? 'border-color:#059669;' : ''}">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
             <div>
               <b style="color:#fff; font-size:15px;">📅 ${b.date}</b>
-              ${b.title ? `<span style="color:var(--gold); font-weight:bold; margin-left:6px;">［${b.title}］</span>` : ''}
-              <span style="color:var(--primary); font-weight:bold; margin-left:6px;">⏰ ${b.time}</span>
+              <span style="color:var(--primary); font-weight:bold; margin-left:6px;">${displayName}</span>
+              <span style="font-size:11px; color:var(--text-muted); margin-left:6px;">(${homeBadge})</span>
+              ${isSettled ? '<span style="background:#065f46; color:#a7f3d0; font-size:11px; padding:2px 6px; border-radius:4px; margin-left:6px;">✅ 已紀錄戰績</span>' : ''}
             </div>
             <div>
               ${statusBadge}
-              <button class="btn-sm btn-edit" style="margin-left:6px;" onclick="startEditBooking(${idx})">✏️ 編輯</button>
-              <button class="btn-sm btn-del" style="margin-left:4px;" onclick="deleteBooking(${idx})">🗑️ 刪除</button>
             </div>
           </div>
-          <div style="font-size:13px; color:#cbd5e1; margin-top:4px;">
-            <b>已報名：</b> ${(b.players && b.players.length > 0) ? b.players.join("、") : '<span style="color:var(--text-muted);">等你來報名</span>'}
+          <div style="font-size:13px; color:#cbd5e1; margin-bottom:8px;">
+            <b>預約名單：</b> ${(b.players && b.players.length > 0) ? b.players.join("、") : '<span style="color:var(--text-muted);">尚未勾選選手</span>'}
           </div>
-          ${b.note ? `<div style="font-size:12px; color:var(--text-muted); margin-top:4px;">💬 備註：${b.note}</div>` : ''}
+          <div style="display:flex; gap:6px; justify-content:flex-end;">
+            <button class="btn-sm btn-record" onclick="startSessionFromBooking(${idx})">🀄 紀錄結果</button>
+            <button class="btn-sm btn-edit" onclick="startEditBooking(${idx})">✏️ 編輯</button>
+            <button class="btn-sm btn-del" onclick="deleteBooking(${idx})">🗑️ 刪除</button>
+          </div>
         </div>
       `;
     }).join("");
@@ -1018,6 +1055,7 @@
     saveDBToCloud();
   }
 
+  // --- 東哥金庫 ---
   function renderVaultView() {
     const vault = DB.vault || { totalDong: 0, totalHardware: 0, hardwareLimit: 1800, logs: [] };
     const dongTotal = vault.totalDong || 0;
@@ -1077,6 +1115,7 @@
     alert("金庫數據已手動校正更新！");
   }
 
+  // --- 選手專頁 ---
   function renderPlayerDetailView() {
     const pillsContainer = document.getElementById("playerProfilePills");
     const roster = (DB.roster && DB.roster.length > 0) ? DB.roster : DEFAULT_ROSTER;
@@ -1173,6 +1212,7 @@
     `;
   }
 
+  // --- 生涯總榜 ---
   function renderLeaderboard() {
     const tbody = document.getElementById("leagueLeaderboardBody");
     tbody.innerHTML = "";
@@ -1200,6 +1240,7 @@
     });
   }
 
+  // --- 歷場戰報 ---
   function renderArchivedSessions() {
     const container = document.getElementById("archivedSessionsContainer");
     const sessions = DB.archivedSessions || [];
@@ -1302,7 +1343,6 @@
     alert("歷場戰報已成功修改，東哥金庫與選手生涯總榜已重新校準！");
   }
 
-// 重新計算全生涯統計 + 完整重建東哥金庫與歷場分配明細表
   function recalculateAllLifetimeStats() {
     (DB.roster || DEFAULT_ROSTER).forEach(name => {
       DB.playerStats[name] = { totalScore: 0, sessionsPlayed: 0, matchesPlayed: 0, winsCount: 0 };
@@ -1313,7 +1353,6 @@
     let vaultHwSum = 0;
     const rebuiltVaultLogs = [];
 
-    // 歷場戰報預設是由新到舊排列 (index 0 為最新)
     (DB.archivedSessions || []).forEach(sess => {
       const matchesCount = sess.sessionTotalMatches || 1;
       totalMatches += matchesCount;
@@ -1325,7 +1364,6 @@
       vaultDongSum += dPart;
       vaultHwSum += hPart;
 
-      // 只要該場有東錢紀錄，就同步重建至東哥金庫的明細表中
       if (tDong > 0) {
         rebuiltVaultLogs.push({
           sessionName: sess.name || "麻將聚會",
@@ -1337,7 +1375,6 @@
         });
       }
 
-      // 重新累加每位選手的生涯數據
       (sess.results || []).forEach(r => {
         if (!DB.playerStats[r.name]) {
           DB.playerStats[r.name] = { totalScore: 0, sessionsPlayed: 0, matchesPlayed: 0, winsCount: 0 };
@@ -1351,7 +1388,6 @@
 
     DB.totalLeagueMatches = totalMatches;
 
-    // 確保 vault 物件存在並完整更新總額與明細列表
     if (!DB.vault) {
       DB.vault = { totalDong: 0, totalHardware: 0, hardwareLimit: 1800, logs: [] };
     }
@@ -1362,12 +1398,6 @@
 
   function deleteArchivedSession(sIdx) {
     if (!confirm("確定刪除此場次紀錄？所有選手積分與東哥金庫將連帶扣除回滾！")) return;
-    const sess = DB.archivedSessions[sIdx];
-
-    if (sess.totalDong > 0 && DB.vault) {
-      DB.vault.logs = (DB.vault.logs || []).filter(l => l.sessionName !== sess.name);
-    }
-
     DB.archivedSessions.splice(sIdx, 1);
     recalculateAllLifetimeStats();
 
@@ -1375,6 +1405,7 @@
     saveDBToCloud();
   }
 
+  // --- 選手後台 ---
   function renderRosterView() {
     const container = document.getElementById("rosterListContainer");
     const roster = DB.roster || DEFAULT_ROSTER;
