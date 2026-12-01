@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>BeeBee 麻將聯賽 - 即時戰報與榮譽榜</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🀄</text></svg>">
   <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
   <style>
@@ -29,7 +30,6 @@
     }
     .container { max-width: 680px; margin: 0 auto; }
     
-    /* 頂部 4 個導覽頁籤 */
     .nav-tab-bar {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -82,7 +82,6 @@
     table.stats-table th { background: #0f172a; color: var(--text-muted); font-size: 12px; }
     .highlight-cell { font-weight: bold; font-family: monospace; }
 
-    /* 表頭點擊排序樣式 */
     table.stats-table th.sortable-th {
       cursor: pointer;
       user-select: none;
@@ -107,7 +106,6 @@
     }
     .btn-pill.active { background: var(--primary); color: #000; border-color: var(--primary); }
 
-    /* 走勢圖與浮動 Tooltip 提示框 */
     .chart-wrapper {
       position: relative;
       width: 100%;
@@ -141,7 +139,6 @@
     .dispute-box { background: #0f172a; border: 1px solid var(--card-border); border-radius: 8px; padding: 12px; margin-bottom: 10px; font-size: 13px; line-height: 1.6; }
     .dispute-item-title { font-weight: 800; color: var(--gold); margin-bottom: 4px; }
 
-    /* 預約專區切換週控制列 */
     .week-nav-bar {
       display: flex; justify-content: space-between; align-items: center;
       background: #0f172a; border: 1px solid var(--card-border); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px;
@@ -192,7 +189,6 @@
       <div class="awards-grid" id="awardsContainer"></div>
     </div>
 
-    <!-- 支援全欄位點擊排序的總積分榜 -->
     <div class="card">
       <div class="card-title">
         <span>🏆 選手時時總積分排行榜 (點表頭切換排序)</span>
@@ -216,7 +212,6 @@
       </div>
     </div>
 
-    <!-- 選手個人專頁 (含場均得分與走勢點框框) -->
     <div class="card">
       <div class="card-title">
         <span>👤 選手個人專頁 (走勢與出賽歷程)</span>
@@ -259,11 +254,11 @@
     </div>
   </div>
 
-  <!-- ================= 頁籤 2：當週預約 (週一 08:00 自動切週) ================= -->
+  <!-- ================= 頁籤 2：當週預約 (整合預約名單 + 完賽戰績結果) ================= -->
   <div id="viewBooking" style="display: none;">
     <div class="card">
       <div class="card-title">
-        <span>📅 當週牌局預約看板</span>
+        <span>📅 當週牌局預約與賽果看板</span>
         <span style="font-size:11px; color:var(--text-muted);">每週一 08:00 自動換週</span>
       </div>
 
@@ -398,7 +393,6 @@
 </div>
 
 <script>
-  // 頁籤切換：加入防錯保護
   function switchMainTab(tab) {
     try {
       const tabs = ['board', 'booking', 'tai', 'dispute'];
@@ -460,7 +454,6 @@
   let currentSortKey = 'totalScore';
   let isSortAsc = false;
 
-  // Firebase 連線監聽
   try {
     firebase.initializeApp(firebaseConfig);
     const dbRef = firebase.database().ref("league_data");
@@ -495,12 +488,9 @@
     renderLeaderboardOnly();
   }
 
-  // 取得選手計算指標 (防呆：若尚未設定可見性，預設全數顯示)
   function getComputedPlayerMetrics(DB) {
     const rosterList = (DB && DB.roster && DB.roster.length > 0) ? DB.roster : DEFAULT_ROSTER;
     const visibility = (DB && DB.playerVisibility) ? DB.playerVisibility : {};
-
-    // 只有明確設定為 false 才隱藏，其餘皆視為可見
     const visibleRoster = rosterList.filter(name => visibility[name] !== false);
 
     return visibleRoster.map(name => {
@@ -620,6 +610,7 @@
     renderWeeklyBookingView();
   }
 
+  // 當週預約日曆渲染：同時呈現「預約中場次」與「已完賽戰報結果」
   function renderWeeklyBookingView() {
     try {
       const baseMonday = getBaseMondayDate();
@@ -650,25 +641,56 @@
       if (!container) return;
 
       const bookings = (currentDB && currentDB.bookings) ? currentDB.bookings : [];
+      const archivedSessions = (currentDB && currentDB.archivedSessions) ? currentDB.archivedSessions : [];
 
       let html = "";
       for (let i = 0; i < 7; i++) {
         const curDate = new Date(targetMonday);
         curDate.setDate(targetMonday.getDate() + i);
         const curYMD = fmtYMD(curDate);
+        const curMD = fmtMD(curDate);
         const isToday = (curYMD === todayStr);
 
-        const dayBookings = bookings.filter(b => b.date === curYMD);
-        const hasGame = dayBookings.length > 0;
+        // 比對當日的所有完賽戰報 (對應 YYYY-MM-DD 或 M/D)
+        const daySettledSessions = archivedSessions.filter(s => s.fullDate === curYMD || s.date === curMD);
+        // 找出當日尚未轉結算的預約
+        const dayBookings = bookings.filter(b => b.date === curYMD && !b.settled && !daySettledSessions.some(s => s.bookingId === b.id));
 
-        let bookingDetailsHtml = "";
-        if (hasGame) {
-          bookingDetailsHtml = dayBookings.map(b => {
+        const hasActivity = (dayBookings.length > 0 || daySettledSessions.length > 0);
+        let detailsHtml = "";
+
+        // 1. 渲染已完賽戰報卡片
+        if (daySettledSessions.length > 0) {
+          detailsHtml += daySettledSessions.map(sess => {
+            const resultsStr = (sess.results || []).map(r => {
+              const color = r.finalScore > 0 ? 'var(--win)' : (r.finalScore < 0 ? 'var(--lose)' : 'var(--text-muted)');
+              const signScore = r.finalScore > 0 ? `+${r.finalScore}` : r.finalScore;
+              return `<span>${r.name}(${r.matchesPlayed}將): <b style="color:${color};">${signScore}</b></span>`;
+            }).join(" ｜ ");
+
+            return `
+              <div style="background:#0f172a; border:1px solid #059669; border-radius:6px; padding:8px 10px; margin-top:6px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; margin-bottom:4px;">
+                  <b style="color:#fff;">⚔️ ${sess.name}</b>
+                  <span style="background:#065f46; color:#a7f3d0; font-size:10px; font-weight:bold; padding:1px 6px; border-radius:4px;">✅ 已完賽 (${sess.sessionTotalMatches || 1}將)</span>
+                </div>
+                <div style="font-size:12px; line-height:1.6; color:#e2e8f0;">
+                  ${resultsStr}
+                </div>
+              </div>
+            `;
+          }).join("");
+        }
+
+        // 2. 渲染未完賽的預約場次卡片
+        if (dayBookings.length > 0) {
+          detailsHtml += dayBookings.map(b => {
             const count = (b.players || []).length;
             let statusText = `<span style="color:var(--win); font-weight:bold;">已滿桌 (4人)</span>`;
             if (count < 4) statusText = `<span style="color:var(--gold); font-weight:bold;">${count}/4人 (缺 ${4 - count})</span>`;
             if (count > 4) statusText = `<span style="color:var(--primary); font-weight:bold;">${count}P混戰</span>`;
 
+            const displayName = b.name || b.title || `${curMD} 麻將聚會`;
             const playerTags = (b.players && b.players.length > 0)
               ? b.players.map(p => `<span style="background:#0f172a; border:1px solid #334155; padding:2px 6px; border-radius:4px; font-size:11px; margin-right:4px;">${p}</span>`).join("")
               : `<span style="color:var(--text-muted); font-size:12px;">就缺你</span>`;
@@ -676,28 +698,29 @@
             return `
               <div style="background:#0b1120; border:1px solid var(--card-border); border-radius:6px; padding:8px 10px; margin-top:6px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; margin-bottom:4px;">
-                  <b style="color:#fff;">⏰ ${b.time} ${b.title ? `<span style="color:var(--gold); margin-left:4px;">［${b.title}］</span>` : ''}</b>
+                  <b style="color:#fff;">📌 ${displayName}</b>
                   <div>${statusText}</div>
                 </div>
-                <div style="margin-bottom:4px;">${playerTags}</div>
-                ${b.note ? `<div style="font-size:11px; color:var(--text-muted);">💬 ${b.note}</div>` : ''}
+                <div>${playerTags}</div>
               </div>
             `;
           }).join("");
-        } else {
-          bookingDetailsHtml = `<div style="color:var(--text-muted); font-size:12px; margin-top:2px;">尚無牌局預約</div>`;
+        }
+
+        if (!hasActivity) {
+          detailsHtml = `<div style="color:var(--text-muted); font-size:12px; margin-top:2px;">尚無牌局預約</div>`;
         }
 
         html += `
-          <div class="day-booking-card ${isToday ? 'is-today' : ''} ${hasGame ? 'has-game' : ''}">
+          <div class="day-booking-card ${isToday ? 'is-today' : ''} ${hasActivity ? 'has-game' : ''}">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <div>
-                <b style="font-size:14px; color:${isToday ? 'var(--primary)' : '#fff'};">${daysZh[i]} (${fmtMD(curDate)})</b>
+                <b style="font-size:14px; color:${isToday ? 'var(--primary)' : '#fff'};">${daysZh[i]} (${curMD})</b>
                 ${isToday ? '<span style="background:var(--primary); color:#000; font-size:10px; font-weight:bold; padding:1px 5px; border-radius:4px; margin-left:6px;">今天</span>' : ''}
               </div>
-              ${hasGame ? '<span style="font-size:11px; color:var(--gold); font-weight:bold;">🔥 有牌局</span>' : ''}
+              ${daySettledSessions.length > 0 ? '<span style="font-size:11px; color:#34d399; font-weight:bold;">🏆 已登錄戰報</span>' : (dayBookings.length > 0 ? '<span style="font-size:11px; color:var(--gold); font-weight:bold;">🔥 已預約</span>' : '')}
             </div>
-            ${bookingDetailsHtml}
+            ${detailsHtml}
           </div>
         `;
       }
@@ -1043,7 +1066,6 @@
     }).join("");
   }
 
-  // DOM 載入後立即執行第一次安全渲染
   document.addEventListener("DOMContentLoaded", () => {
     renderAllData(currentDB);
   });
