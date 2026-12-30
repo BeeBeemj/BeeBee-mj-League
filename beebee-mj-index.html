@@ -380,12 +380,11 @@
     <div class="nav-tab-btn" id="tabBtnDispute" onclick="switchMainTab('dispute')">⚖️ 爭議規則</div>
   </div>
 
-  <!-- ================= 頁籤 1：即時戰報與排行 ================= -->
-  
+<div id="viewBoard">
     <!-- 發光聯賽數據榮譽榜 -->
     <div class="card honor-card-glow">
       <div class="card-title">
-        <span style="color:#fff; text-shadow: 0 0 8px rgba(255,42,85,0.6);">👑 聯賽數據榮譽榜</span>
+        <span style="color:#fff; text-shadow: 0 0 8px rgba(255,42,85,0.6);">👑殺神榜</span>
         <span style="font-size: 11px; color: var(--text-muted);">同分比序：勝場 ➔ 總積分</span>
       </div>
       <div class="awards-grid" id="awardsContainer"></div>
@@ -394,7 +393,7 @@
     <!-- 時時總積分排行榜 -->
     <div class="card">
       <div class="card-title">
-        <span>🏆 選手時時總積分排行榜 (點表頭切換排序)</span>
+        <span>🏆 總積分排行榜 </span>
         <span id="leagueMatchesTotal" style="color: var(--lose); font-size: 12px;">累計：0 場 / 0 將</span>
       </div>
       <div class="stats-table-wrapper">
